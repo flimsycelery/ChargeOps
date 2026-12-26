@@ -1,4 +1,4 @@
-# ChargeOps Intelligence
+# ChargeOps
 
 An EV charger can look online while drivers still fail to charge. ChargeOps records what chargers report over OCPP 1.6J and judges each charging session from that evidence.
 
