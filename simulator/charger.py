@@ -25,6 +25,15 @@ async def main():
             timestamp=datetime.now(timezone.utc).isoformat(),
         ))
 
+        start = call.StartTransaction(
+            connector_id=1, id_tag="TAG001", meter_start=100000,  # in Wh
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        )
+        first = await charger.call(start)
+        second = await charger.call(start)
+        print("Transaction IDs:", first.transaction_id, second.transaction_id)
+
+
         listener.cancel()
 
 
