@@ -17,6 +17,15 @@ class Charger(ChargePoint):
             interval=30,  # seconds between heartbeats
             status="Accepted",
         )
+
+    # runs when a Heartbeat arrives
+    @on("Heartbeat")
+    def on_heartbeat(self):
+        print(f"{self.id} heartbeat")
+        return call_result.Heartbeat(
+            current_time=datetime.now(timezone.utc).isoformat(),
+        )
+
     async def route_message(self, raw_msg):
         await save_event(self.id, raw_msg)  # save first
         await super().route_message(raw_msg)  # then handle
