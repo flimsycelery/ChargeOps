@@ -1,0 +1,63 @@
+import asyncio
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import asyncpg
+import pytest
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def port_open():
+    with socket.socket() as s:
+        return s.connect_ex(("127.0.0.1", 9000)) == 0
+
+
+def query(sql, *args):
+    async def run():
+        conn = await asyncpg.connect(
+            host="127.0.0.1", user="chargeops", database="chargeops",
+            password=os.environ["POSTGRES_PASSWORD"])
+        rows = await conn.fetch(sql, *args)
+        await conn.close()
+        return rows
+    return asyncio.run(run())
+
+
+@pytest.fixture(scope="module")
+def server():
+    # start the server before these tests, stop it afterwards
+    assert not port_open(), "Stop your running server first"
+    process = subprocess.Popen(
+        [sys.executable, "backend/server.py"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(50):  # wait up to 5 seconds
+        if port_open():
+            break
+        time.sleep(0.1)
+    yield
+    process.terminate()
+    process.wait()
+
+
+@pytest.mark.parametrize("scenario, outcome, reason", [
+    ("normal", "successful", "Local"),
+    ("low_energy", "failed", "low_energy"),
+    ("fault", "failed", "fault"),
+    ("emergency", "failed", "EmergencyStop"),
+    ("missing_start", "unknown", "missing_start"),
+    ("missing_stop", "unknown", "missing_stop"),
+])
+def test_scenario(server, scenario, outcome, reason):
+    last_id = query("SELECT COALESCE(MAX(id), 0) FROM charging_sessions")[0][0]
+
+    subprocess.run([sys.executable, "simulator/charger.py", scenario],
+                   check=True, timeout=30)
+
+    rows = query("SELECT outcome, outcome_reason FROM charging_sessions "
+                 "WHERE id > $1", last_id)
+    assert [tuple(r) for r in rows] == [(outcome, reason)]
