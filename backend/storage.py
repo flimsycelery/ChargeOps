@@ -5,6 +5,7 @@ from datetime import datetime
 
 import asyncpg
 from dotenv import load_dotenv
+from outcomes import classify
 
 load_dotenv()  # reads .env
 pool = None
@@ -77,3 +78,33 @@ async def start_session(charger_id, connector_no, id_tag, meter_start, timestamp
         "VALUES ($1, $2, $3, $4, $5) RETURNING id",
         charger_id, connector_no, id_tag, meter_start, started_at,
     )
+
+async def stop_session(charger_id, tx_id, meter_stop, timestamp, reason):
+    stopped_at = datetime.fromisoformat(timestamp)
+    session = await pool.fetchrow(
+        "SELECT * FROM charging_sessions WHERE id = $1 AND charger_id = $2",
+        tx_id, charger_id)
+
+    if session is None:  # we never got the Start
+        await pool.execute(
+            "INSERT INTO charging_sessions (charger_id, reported_tx_id, "
+            "stopped_at, meter_stop_wh, stop_reason, outcome, outcome_reason) "
+            "SELECT $1::text, $2::int, $3::timestamptz, $4::int, $5::text, "
+            "'unknown', 'missing_start' WHERE NOT EXISTS (SELECT 1 FROM "
+            "charging_sessions WHERE charger_id = $1 AND reported_tx_id = $2 "
+            "AND stopped_at = $3)",
+            charger_id, tx_id, stopped_at, meter_stop, reason)
+        return
+
+    had_fault = await pool.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM charger_events WHERE charger_id = $1 "
+        "AND action = 'StatusNotification' AND payload->>'status' = 'Faulted' "
+        "AND (payload->>'connectorId')::int = $2 "
+        "AND COALESCE(charger_time, received_at) BETWEEN $3 AND $4)",
+        charger_id, session["connector_no"], session["started_at"], stopped_at)
+
+    outcome, why = classify(session["meter_start_wh"], meter_stop, reason, had_fault)
+    await pool.execute(
+        "UPDATE charging_sessions SET stopped_at = $2, meter_stop_wh = $3, "
+        "stop_reason = $4, outcome = $5, outcome_reason = $6 WHERE id = $1",
+        tx_id, stopped_at, meter_stop, reason, outcome, why)
