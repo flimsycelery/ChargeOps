@@ -56,3 +56,24 @@ async def set_connector_status(charger_id, connector_no, status):
         "ON CONFLICT (charger_id, connector_no) DO UPDATE SET status = $3",
         charger_id, connector_no, status,
     )
+
+async def start_session(charger_id, connector_no, id_tag, meter_start, timestamp):
+    started_at = datetime.fromisoformat(timestamp)
+
+    # have we already created this session? (a resent message)
+    existing = await pool.fetchval(
+        "SELECT id FROM charging_sessions WHERE charger_id = $1 "
+        "AND connector_no = $2 AND id_tag = $3 AND meter_start_wh = $4 "
+        "AND started_at = $5",
+        charger_id, connector_no, id_tag, meter_start, started_at,
+    )
+    if existing:
+        return existing
+
+    # new session: the database generates the ID
+    return await pool.fetchval(
+        "INSERT INTO charging_sessions "
+        "(charger_id, connector_no, id_tag, meter_start_wh, started_at) "
+        "VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        charger_id, connector_no, id_tag, meter_start, started_at,
+    )
