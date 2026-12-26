@@ -1,0 +1,37 @@
+import asyncio
+from datetime import datetime, timezone
+
+from ocpp.routing import on
+from ocpp.v16 import ChargePoint, call_result
+from websockets.asyncio.server import serve
+from storage import connect_db, save_event
+
+
+class Charger(ChargePoint):
+    # runs when a BootNotification arrives
+    @on("BootNotification")
+    def on_boot(self, charge_point_vendor, charge_point_model, **kwargs):
+        print(f"{self.id} booted: {charge_point_vendor} {charge_point_model}")
+        return call_result.BootNotification(
+            current_time=datetime.now(timezone.utc).isoformat(),
+            interval=30,  # seconds between heartbeats
+            status="Accepted",
+        )
+    async def route_message(self, raw_msg):
+        await save_event(self.id, raw_msg)  # save first
+        await super().route_message(raw_msg)  # then handle
+
+
+async def on_connect(websocket):
+    charger_id = websocket.request.path.strip("/")  # ID comes from the URL
+    await Charger(charger_id, websocket).start()
+
+
+async def main():
+    await connect_db()
+    async with serve(on_connect, "localhost", 9000, subprotocols=["ocpp1.6"]):
+        print("Server listening on port 9000")
+        await asyncio.Future()  # run forever
+
+
+asyncio.run(main())
