@@ -15,6 +15,9 @@ async def main():
             charge_point_model="DemoModel",
         ))
         print("Server replied:", reply.status)
+        
+        beat = await charger.call(call.Heartbeat())   # send, wait for reply
+        print("Server time:", beat.current_time)      # show the time in it
         listener.cancel()
 
 
