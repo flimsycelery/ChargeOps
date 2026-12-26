@@ -108,3 +108,11 @@ async def stop_session(charger_id, tx_id, meter_stop, timestamp, reason):
         "UPDATE charging_sessions SET stopped_at = $2, meter_stop_wh = $3, "
         "stop_reason = $4, outcome = $5, outcome_reason = $6 WHERE id = $1",
         tx_id, stopped_at, meter_stop, reason, outcome, why)
+
+async def close_abandoned(charger_id, connector_no, free_at):
+    await pool.execute(
+        "UPDATE charging_sessions SET outcome = 'unknown', "
+        "outcome_reason = 'missing_stop' "
+        "WHERE charger_id = $1 AND connector_no = $2 "
+        "AND outcome IS NULL AND started_at < $3",
+        charger_id, connector_no, datetime.fromisoformat(free_at))
