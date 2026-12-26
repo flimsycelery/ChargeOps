@@ -8,13 +8,16 @@ An EV charger can look online while drivers still fail to charge. ChargeOps reco
 - Handles `BootNotification`, `Heartbeat`, `StatusNotification`, `StartTransaction` and `StopTransaction`
 - Stores incoming charger messages in PostgreSQL
 - A resent `StartTransaction` does not create a second session
-- Classifies stopped sessions as `successful`, `failed` or `unknown`
+- Classifies sessions as `successful`, `failed` or `unknown`
+- Simulates charging faults and lost messages
 
 | Outcome | When |
 |---|---|
-| unknown | Start was never received, meter reading is invalid, or stop reason is unclear |
+| unknown | Start or Stop was never received, meter reading is invalid, or stop reason is unclear |
 | failed | Connector fault, under 0.1 kWh delivered, emergency stop, power loss or hard reset |
 | successful | Normal stop with none of the above |
+
+A missing Stop is detected when the connector reports `Available` again.
 
 ## Run it (Windows PowerShell)
 Needs Python 3.11 and Docker Desktop.
@@ -36,16 +39,22 @@ docker compose cp backend/seed.sql db:/tmp/seed.sql
 docker compose exec db psql -U chargeops -f /tmp/seed.sql
 ```
 
-Start the server with `python backend\server.py`. In a second terminal, activate `.venv` and run `python simulator\charger.py`.
+Start the server with `python backend\server.py`. In a second terminal, activate `.venv` and run a scenario:
+
+```
+python simulator\charger.py normal
+```
+
+Scenarios: `normal`, `low_energy`, `fault`, `emergency`, `missing_start`, `missing_stop`.
 
 ## Tests
 ```
 python -m pytest
 ```
-Covers three outcome rules. Duplicate handling has only been checked manually.
+Covers three outcome rules. Scenarios and duplicate handling are checked manually.
 
 ## Limitations
 - Not validated on real chargers
-- A session with no `StopTransaction` stays open
-- One simulated charger, no injected faults yet
+- If a charger goes silent, its session stays open (no timeout yet)
+- One simulated charger, one scenario at a time
 - No authentication
