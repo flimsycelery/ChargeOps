@@ -2,6 +2,7 @@ import asyncio
 
 from ocpp.v16 import ChargePoint, call
 from websockets.asyncio.client import connect
+from datetime import datetime, timezone
 
 
 async def main():
@@ -18,6 +19,12 @@ async def main():
         
         beat = await charger.call(call.Heartbeat())   # send, wait for reply
         print("Server time:", beat.current_time)      # show the time in it
+
+        await charger.call(call.StatusNotification(
+            connector_id=1, error_code="NoError", status="Available",
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        ))
+
         listener.cancel()
 
 

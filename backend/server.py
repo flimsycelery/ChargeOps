@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call_result
 from websockets.asyncio.server import serve
-from storage import connect_db, save_event
+from storage import connect_db, save_event, set_connector_status
 
 
 class Charger(ChargePoint):
@@ -25,6 +25,10 @@ class Charger(ChargePoint):
         return call_result.Heartbeat(
             current_time=datetime.now(timezone.utc).isoformat(),
         )
+    @on("StatusNotification")
+    async def on_status(self, connector_id, error_code, status, **kwargs):
+        await set_connector_status(self.id, connector_id, status)
+        return call_result.StatusNotification()
 
     async def route_message(self, raw_msg):
         await save_event(self.id, raw_msg)  # save first

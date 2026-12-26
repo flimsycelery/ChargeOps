@@ -47,3 +47,12 @@ async def save_event(charger_id, raw):
         charger_id, message_id, action, body, dedup_key, original,
         datetime.fromisoformat(ts) if ts else None,
     )
+
+async def set_connector_status(charger_id, connector_no, status):
+    # insert the connector, or update it if it already exists
+    await pool.execute(
+        "INSERT INTO connectors (charger_id, connector_no, status) "
+        "VALUES ($1, $2, $3) "
+        "ON CONFLICT (charger_id, connector_no) DO UPDATE SET status = $3",
+        charger_id, connector_no, status,
+    )
