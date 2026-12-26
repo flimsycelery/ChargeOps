@@ -12,6 +12,7 @@ SCENARIOS = {
     "fault":         (5000,  "Other",         True,  True,  "failed"),
     "emergency":     (5000,  "EmergencyStop", False, True,  "failed"),
     "missing_start": (20000, "Local",         False, False, "unknown"),
+    "missing_stop":  (0,     "Local",         False, True,  "unknown"),
 }
 
 
@@ -44,9 +45,10 @@ async def main(name):
         if has_fault:
             await send_status(charger, "Faulted", "OtherError")
 
-        await charger.call(call.StopTransaction(
-            transaction_id=transaction_id, meter_stop=100000 + energy,
-            timestamp=now(), reason=reason))
+        if name != "missing_stop":
+            await charger.call(call.StopTransaction(
+                transaction_id=transaction_id, meter_stop=100000 + energy,
+                timestamp=now(), reason=reason))
         await send_status(charger, "Available")
 
         print(f"{name}: expected {expected} (transaction {transaction_id})")

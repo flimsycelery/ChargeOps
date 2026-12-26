@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call_result
 from websockets.asyncio.server import serve
-from storage import connect_db, save_event, set_connector_status,start_session,stop_session
+from storage import connect_db, save_event, set_connector_status,start_session,stop_session,close_abandoned
 
 
 class Charger(ChargePoint):
@@ -28,6 +28,8 @@ class Charger(ChargePoint):
     @on("StatusNotification")
     async def on_status(self, connector_id, error_code, status, **kwargs):
         await set_connector_status(self.id, connector_id, status)
+        if status == "Available" and kwargs.get("timestamp"):
+            await close_abandoned(self.id, connector_id, kwargs["timestamp"])
         return call_result.StatusNotification()
 
     async def route_message(self, raw_msg):
