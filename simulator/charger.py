@@ -33,6 +33,10 @@ async def main():
         second = await charger.call(start)
         print("Transaction IDs:", first.transaction_id, second.transaction_id)
 
+        await charger.call(call.StopTransaction(
+            transaction_id=first.transaction_id, meter_stop=120000,
+            timestamp=datetime.now(timezone.utc).isoformat(), reason="Local",
+        ))
 
         listener.cancel()
 
