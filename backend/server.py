@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call_result
 from websockets.asyncio.server import serve
-from storage import connect_db, save_event, set_connector_status,start_session,stop_session,close_abandoned
+from storage import connect_db, save_event, set_connector_status,start_session,stop_session,close_abandoned,save_meter_values
 
 
 class Charger(ChargePoint):
@@ -49,6 +49,10 @@ class Charger(ChargePoint):
                       reason="Local", **kwargs):
         await stop_session(self.id, transaction_id, meter_stop, timestamp, reason)
         return call_result.StopTransaction()
+    @on("MeterValues")
+    async def on_meter(self, connector_id, meter_value, transaction_id=None, **kwargs):
+        await save_meter_values(self.id, transaction_id, meter_value)
+        return call_result.MeterValues()
 
 
 async def on_connect(websocket):

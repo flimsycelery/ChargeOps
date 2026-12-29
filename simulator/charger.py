@@ -41,6 +41,10 @@ async def main(name):
                 connector_id=1, id_tag="TAG001",
                 meter_start=100000, timestamp=now()))
             transaction_id = reply.transaction_id
+            await charger.call(call.MeterValues(
+                connector_id=1, transaction_id=transaction_id,
+                meter_value=[{"timestamp": now(), "sampled_value": [
+                    {"value": str(100000 + energy // 2), "unit": "Wh"}]}]))
 
         if has_fault:
             await send_status(charger, "Faulted", "OtherError")
