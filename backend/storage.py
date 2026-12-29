@@ -1,7 +1,7 @@
 import hashlib
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import asyncpg
 from dotenv import load_dotenv
@@ -20,6 +20,8 @@ async def connect_db():
 
 
 async def save_event(charger_id, raw):
+    await pool.execute(
+    "UPDATE chargers SET last_seen_at = now() WHERE id = $1", charger_id)
     message = json.loads(raw)
     if message[0] != 2:  # 2 = a request from the charger
         return
@@ -137,3 +139,12 @@ async def save_meter_values(charger_id, tx_id, meter_value):
                 "SELECT 1 FROM meter_values "
                 "WHERE session_id = $1 AND measured_at = $3)",
                 tx_id, charger_id, measured_at, wh)
+
+async def close_silent(current_time, hours=48):
+    await pool.execute(
+        "UPDATE charging_sessions s SET outcome = 'unknown', "
+        "outcome_reason = 'charger_silent' FROM chargers c "
+        "WHERE s.charger_id = c.id AND s.outcome IS NULL "
+        "AND c.last_seen_at < $1",
+        current_time - timedelta(hours=hours))
+

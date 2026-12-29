@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call_result
 from websockets.asyncio.server import serve
-from storage import connect_db, save_event, set_connector_status,start_session,stop_session,close_abandoned,save_meter_values
+from storage import connect_db, save_event, set_connector_status,start_session,stop_session,close_abandoned,save_meter_values,close_silent
 
 
 class Charger(ChargePoint):
@@ -59,6 +59,10 @@ async def on_connect(websocket):
     charger_id = websocket.request.path.strip("/")  # ID comes from the URL
     await Charger(charger_id, websocket).start()
 
+async def check_silent_chargers():
+    while True:
+        await close_silent(datetime.now(timezone.utc))
+        await asyncio.sleep(60)  # check every minute
 
 async def main():
     await connect_db()

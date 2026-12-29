@@ -9,6 +9,11 @@ import asyncpg
 import pytest
 from dotenv import load_dotenv
 
+from datetime import datetime, timezone
+
+sys.path.append("backend")
+import storage
+
 load_dotenv()
 
 
@@ -68,3 +73,26 @@ def test_meter_reading_is_stored(server):
     rows = query("SELECT energy_wh FROM meter_values WHERE session_id = "
                  "(SELECT MAX(id) FROM charging_sessions)")
     assert [r["energy_wh"] for r in rows] == [110000]
+
+@pytest.mark.parametrize("hours_silent, expected", [(49, "unknown"), (1, None)])
+def test_silent_charger(hours_silent, expected):
+    charger = f"TEST-{hours_silent}H"
+    query("INSERT INTO chargers (id, station_id, last_seen_at) "
+          "SELECT $1::text, id, now() - make_interval(hours => $2) "
+          "FROM stations LIMIT 1 "
+          "ON CONFLICT (id) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at",
+          charger, hours_silent)
+    session_id = query(
+        "INSERT INTO charging_sessions (charger_id, connector_no, started_at) "
+        "VALUES ($1, 1, now() - interval '50 hours') RETURNING id", charger)[0][0]
+
+    async def run_check():
+        await storage.connect_db()
+        await storage.close_silent(datetime.now(timezone.utc))
+        await storage.pool.close()
+
+    asyncio.run(run_check())
+
+    rows = query("SELECT outcome FROM charging_sessions WHERE id = $1", session_id)
+    assert rows[0]["outcome"] == expected
+
