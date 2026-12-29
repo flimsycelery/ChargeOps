@@ -25,12 +25,12 @@ async def send_status(charger, status, error="NoError"):
         connector_id=1, error_code=error, status=status, timestamp=now()))
 
 
-async def main(name):
+async def main(name, charger_id="CP001"):
     energy, reason, has_fault, sends_start, expected = SCENARIOS[name]
-    url = "ws://localhost:9000/CP001"
+    url = f"ws://localhost:9000/{charger_id}"
 
     async with connect(url, subprotocols=["ocpp1.6"]) as websocket:
-        charger = ChargePoint("CP001", websocket)
+        charger = ChargePoint(charger_id, websocket)
         listener = asyncio.create_task(charger.start())
         await charger.call(call.BootNotification(
             charge_point_vendor="DemoVendor", charge_point_model="DemoModel"))
@@ -55,8 +55,9 @@ async def main(name):
                 timestamp=now(), reason=reason))
         await send_status(charger, "Available")
 
-        print(f"{name}: expected {expected} (transaction {transaction_id})")
+        print(f"{charger_id} {name}: expected {expected} (transaction {transaction_id})")
         listener.cancel()
 
 
-asyncio.run(main(sys.argv[1]))
+if __name__ == "__main__":
+    asyncio.run(main(*sys.argv[1:]))
