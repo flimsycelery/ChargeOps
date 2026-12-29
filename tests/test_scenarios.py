@@ -61,3 +61,10 @@ def test_scenario(server, scenario, outcome, reason):
     rows = query("SELECT outcome, outcome_reason FROM charging_sessions "
                  "WHERE id > $1", last_id)
     assert [tuple(r) for r in rows] == [(outcome, reason)]
+
+def test_meter_reading_is_stored(server):
+    subprocess.run([sys.executable, "simulator/charger.py", "normal"],
+                   check=True, timeout=30)
+    rows = query("SELECT energy_wh FROM meter_values WHERE session_id = "
+                 "(SELECT MAX(id) FROM charging_sessions)")
+    assert [r["energy_wh"] for r in rows] == [110000]

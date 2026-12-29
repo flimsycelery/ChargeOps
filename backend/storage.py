@@ -116,3 +116,24 @@ async def close_abandoned(charger_id, connector_no, free_at):
         "WHERE charger_id = $1 AND connector_no = $2 "
         "AND outcome IS NULL AND started_at < $3",
         charger_id, connector_no, datetime.fromisoformat(free_at))
+
+async def save_meter_values(charger_id, tx_id, meter_value):
+    for reading in meter_value:
+        measured_at = datetime.fromisoformat(reading["timestamp"])
+        for sample in reading["sampled_value"]:
+            # only keep energy readings (the default type in OCPP)
+            kind = sample.get("measurand", "Energy.Active.Import.Register")
+            if kind != "Energy.Active.Import.Register":
+                continue
+            wh = float(sample["value"])
+            if sample.get("unit") == "kWh":
+                wh *= 1000
+
+            # store it if the session is this charger's and it's not a resend
+            await pool.execute(
+                "INSERT INTO meter_values (session_id, measured_at, energy_wh) "
+                "SELECT id, $3::timestamptz, $4::numeric FROM charging_sessions "
+                "WHERE id = $1 AND charger_id = $2 AND NOT EXISTS ("
+                "SELECT 1 FROM meter_values "
+                "WHERE session_id = $1 AND measured_at = $3)",
+                tx_id, charger_id, measured_at, wh)
