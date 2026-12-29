@@ -96,3 +96,12 @@ def test_silent_charger(hours_silent, expected):
     rows = query("SELECT outcome FROM charging_sessions WHERE id = $1", session_id)
     assert rows[0]["outcome"] == expected
 
+
+def test_fleet_runs_at_once(server):
+    last_id = query("SELECT COALESCE(MAX(id), 0) FROM charging_sessions")[0][0]
+    subprocess.run([sys.executable, "simulator/fleet.py"], check=True, timeout=30)
+    rows = query("SELECT charger_id, outcome FROM charging_sessions "
+                 "WHERE id > $1 ORDER BY charger_id", last_id)
+    assert [tuple(r) for r in rows] == [
+        ("CP001", "successful"), ("CP002", "failed"), ("CP003", "failed"),
+        ("CP004", "failed"), ("CP005", "unknown")]
