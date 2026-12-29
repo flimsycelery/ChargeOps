@@ -9,6 +9,7 @@ An EV charger can look online while drivers still fail to charge. ChargeOps reco
 - Stores incoming charger messages in PostgreSQL
 - A resent `StartTransaction` does not create a second session
 - Classifies sessions as `successful`, `failed` or `unknown`
+- A silent charger's sessions are marked unknown after 48 hours
 - Simulates charging faults and lost messages
 
 | Outcome | When |
