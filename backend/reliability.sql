@@ -9,6 +9,8 @@ SELECT
           AS success_rate,
     ROUND(100.0 * COUNT(*) FILTER (WHERE outcome IN ('successful','failed'))
           / NULLIF(COUNT(*) FILTER (WHERE outcome IS NOT NULL), 0), 1)
-          AS coverage
+          AS coverage,
+    CASE WHEN COUNT(*) FILTER (WHERE outcome IN ('successful','failed')) < 30
+         THEN 'insufficient_data' ELSE 'enough_data' END AS data_status
 FROM charging_sessions
 GROUP BY charger_id;
