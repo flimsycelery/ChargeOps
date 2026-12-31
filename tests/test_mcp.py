@@ -16,6 +16,10 @@ def test_mcp_tools():
 
             result = await client.call_tool("get_reliability", {})
             assert not result.is_error
+            for row in result.structured_content["result"]:
+                known = row["successful"] + row["failed"]
+                expected = "insufficient_data" if known < 30 else "enough_data"
+                assert row["data_status"] == expected
             print(result.structured_content)
 
     asyncio.run(run())

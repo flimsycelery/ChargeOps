@@ -21,13 +21,14 @@ async def fetch(sql, *args):
 
 
 @mcp.tool()
+@mcp.tool()
 async def get_reliability() -> list[dict]:
-    """Success rate and data coverage (percentages) for each charger."""
+    """Success rate and data coverage (percentages) for each charger.
+    Do not rank chargers marked insufficient_data."""
     return await fetch(
         "SELECT charger_id, successful, failed, unknown, "
-        "success_rate::float, coverage::float "
+        "success_rate::float, coverage::float, data_status "
         "FROM charger_reliability ORDER BY charger_id")
-
 
 @mcp.tool()
 async def get_recent_sessions(charger_id: str, limit: int = 10) -> list[dict]:
