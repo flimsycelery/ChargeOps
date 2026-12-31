@@ -14,7 +14,7 @@ pool = None
 async def connect_db():
     global pool
     pool = await asyncpg.create_pool(
-        host="127.0.0.1", user="chargeops", database="chargeops",
+        host="127.0.0.1", user="chargeops", database=os.getenv("DB_NAME", "chargeops"),
         password=os.environ["POSTGRES_PASSWORD"],
     )
 

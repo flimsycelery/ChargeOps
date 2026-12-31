@@ -25,7 +25,7 @@ def port_open():
 def query(sql, *args):
     async def run():
         conn = await asyncpg.connect(
-            host="127.0.0.1", user="chargeops", database="chargeops",
+            host="127.0.0.1", user="chargeops", database=os.getenv("DB_NAME", "chargeops"),
             password=os.environ["POSTGRES_PASSWORD"])
         rows = await conn.fetch(sql, *args)
         await conn.close()
@@ -95,7 +95,6 @@ def test_silent_charger(hours_silent, expected):
 
     rows = query("SELECT outcome FROM charging_sessions WHERE id = $1", session_id)
     assert rows[0]["outcome"] == expected
-
 
 def test_fleet_runs_at_once(server):
     last_id = query("SELECT COALESCE(MAX(id), 0) FROM charging_sessions")[0][0]

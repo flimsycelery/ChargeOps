@@ -11,7 +11,7 @@ mcp = MCPServer("chargeops")
 
 async def fetch(sql, *args):
     conn = await asyncpg.connect(
-        host="127.0.0.1", user="chargeops", database="chargeops",
+        host="127.0.0.1", user="chargeops", database=os.getenv("DB_NAME", "chargeops"),
         password=os.environ["POSTGRES_PASSWORD"],
         server_settings={"default_transaction_read_only": "on"})
     try:
