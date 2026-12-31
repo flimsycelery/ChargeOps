@@ -11,6 +11,7 @@ An EV charger can look online while drivers still fail to charge. ChargeOps reco
 - Classifies sessions as `successful`, `failed` or `unknown`
 - Simulates faults, lost messages and five chargers running at once
 - Reports success rate with data coverage, so unknown sessions do not distort a charger's score
+- Flags chargers with fewer than 30 known outcomes as `insufficient_data`
 
 | Outcome | When |
 |---|---|
@@ -59,6 +60,30 @@ View the metrics:
 docker compose exec db psql -U chargeops -c "SELECT * FROM charger_reliability;"
 ```
 
+## MCP server
+Lets an AI assistant answer questions about charger reliability using data from the database, through three read-only tools.
+
+### Tools
+- `get_reliability`: outcome counts, success rate, coverage and data status for each charger
+- `get_recent_sessions`: the latest sessions for one charger (10 by default, 50 at most)
+- `get_session`: full details of one session, by ID
+
+### Connect to Claude Desktop
+Start the database with `docker compose up -d`. Add this to `claude_desktop_config.json`, using your own paths, then quit and reopen Claude Desktop.
+
+```json
+{
+  "mcpServers": {
+    "chargeops": {
+      "command": "C:\\path\\to\\chargeops\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\path\\to\\chargeops\\mcp_server\\chargeops_mcp.py"]
+    }
+  }
+}
+```
+
+If the file already has settings, add only the `mcpServers` entry.
+
 ## Tests
 Stop the server first (the tests start their own), then run:
 
@@ -66,7 +91,7 @@ Stop the server first (the tests start their own), then run:
 python -m pytest
 ```
 
-13 tests cover outcome rules, the six scenarios, meter readings, the silent-charger timeout and concurrent chargers. Duplicate handling has only been checked manually.
+14 tests cover outcome rules, the six scenarios, meter readings, the silent-charger timeout, concurrent chargers and the MCP tools. Duplicate handling has only been checked manually.
 
 ## Limitations
 - Not validated on real chargers
