@@ -85,6 +85,12 @@ Start the database with `docker compose up -d`. Add this to `claude_desktop_conf
 If the file already has settings, add only the `mcpServers` entry.
 
 ## Tests
+
+docker compose exec db createdb -U chargeops chargeops_test
+docker compose exec db psql -U chargeops -d chargeops_test -f /tmp/schema.sql
+docker compose exec db psql -U chargeops -d chargeops_test -f /tmp/seed.sql
+docker compose exec db psql -U chargeops -d chargeops_test -f /tmp/reliability.sql
+
 Stop the server first (the tests start their own), then run:
 
 ```
